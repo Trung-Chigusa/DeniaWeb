@@ -1,0 +1,612 @@
+<Window x:Class="DeniaWeb.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:DeniaWeb.ViewModels"
+        xmlns:models="clr-namespace:DeniaWeb.Models"
+        Title="DeniaWeb — Trình kiểm tra bảo mật website" Height="820" Width="1300"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Bg}"
+        Icon="Assets/denia.png" MinWidth="1100" MinHeight="680">
+    <Window.DataContext>
+        <vm:MainViewModel/>
+    </Window.DataContext>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Thanh điều hướng trái ===== -->
+        <Border Grid.Column="0" Background="{StaticResource Panel}">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="16,18,16,10">
+                    <Image Source="Assets/denia.png" Width="42" Height="42">
+                        <Image.Clip><EllipseGeometry Center="21,21" RadiusX="21" RadiusY="21"/></Image.Clip>
+                    </Image>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="DeniaWeb" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock Text="Kiểm tra bảo mật" FontSize="11" Foreground="{StaticResource TextMuted}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Dừng khẩn cấp + CPU info ở đáy -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="14,8,14,16">
+                    <Button Content="■  DỪNG KHẨN CẤP" Style="{StaticResource DangerButton}"
+                            Command="{Binding EmergencyStopCommand}" FontSize="14" Margin="0,0,0,10"
+                            ToolTip="Dừng ngay lập tức toàn bộ quét và load test"/>
+                    <TextBlock Text="{Binding CpuInfo}" FontSize="11" Foreground="{StaticResource TextMuted}" TextAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,8,0,0">
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="📊  Tổng quan"
+                                 Command="{Binding NavigateCommand}" CommandParameter="0"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=0, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="🔍  Quét trực tiếp"
+                                 Command="{Binding NavigateCommand}" CommandParameter="1"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=1, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="📋  Kết quả"
+                                 Command="{Binding NavigateCommand}" CommandParameter="2"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=2, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="⚡  Load Test"
+                                 Command="{Binding NavigateCommand}" CommandParameter="3"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=3, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="📄  Báo cáo"
+                                 Command="{Binding NavigateCommand}" CommandParameter="4"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=4, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="⚙  Cấu hình"
+                                 Command="{Binding NavigateCommand}" CommandParameter="5"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=5, Mode=OneWay}"/>
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="nav" Content="🕘  Lịch sử"
+                                 Command="{Binding NavigateCommand}" CommandParameter="6"
+                                 IsChecked="{Binding SelectedSection, Converter={StaticResource Eq}, ConverterParameter=6, Mode=OneWay}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ===== Khu vực nội dung ===== -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Thanh trên: URL + Bắt đầu -->
+            <Border Grid.Row="0" Background="{StaticResource Panel}" Padding="18,14" Margin="0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="URL mục tiêu:" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextMuted}"/>
+                    <TextBox Grid.Column="1" Text="{Binding TargetUrl, UpdateSourceTrigger=PropertyChanged}"
+                             FontSize="14" ToolTip="Ví dụ: https://example.com hoặc http://192.168.1.225"/>
+                    <Button Grid.Column="2" Content="▶  Bắt đầu quét" Style="{StaticResource PrimaryButton}"
+                            Command="{Binding StartScanCommand}" Margin="12,0,0,0" FontSize="14"
+                            ToolTip="Chỉ quét đúng host/domain được nhập"/>
+                </Grid>
+            </Border>
+
+            <!-- Nội dung các tab (chồng lớp, ẩn/hiện theo SelectedSection) -->
+            <Grid Grid.Row="1" Margin="8">
+
+                <!-- ===== 0: DASHBOARD ===== -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=0}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="320"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Card}" Grid.Column="0">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <TextBlock Text="ĐIỂM BẢO MẬT" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding SecurityScore}" FontSize="78" FontWeight="Bold"
+                                               Foreground="{Binding SecurityScore, Converter={StaticResource ScoreToBrush}}"
+                                               HorizontalAlignment="Center"/>
+                                    <TextBlock HorizontalAlignment="Center" FontSize="18">
+                                        <Run Text="Xếp hạng: "/><Run Text="{Binding Grade}" FontWeight="Bold"/>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding TargetUrl}" Foreground="{StaticResource TextMuted}"
+                                               HorizontalAlignment="Center" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                            <UniformGrid Grid.Column="1" Columns="3" Rows="2">
+                                <Border Style="{StaticResource Card}"><StackPanel>
+                                    <TextBlock Text="Nghiêm trọng" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="{Binding CriticalCount}" FontSize="40" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}"><StackPanel>
+                                    <TextBlock Text="Cao" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="{Binding HighCount}" FontSize="40" FontWeight="Bold" Foreground="#EF4444"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}"><StackPanel>
+                                    <TextBlock Text="Trung bình" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="{Binding MediumCount}" FontSize="40" FontWeight="Bold" Foreground="#F59E0B"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}"><StackPanel>
+                                    <TextBlock Text="Thấp" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="{Binding LowCount}" FontSize="40" FontWeight="Bold" Foreground="#10B981"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}"><StackPanel>
+                                    <TextBlock Text="Thông tin" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="{Binding InfoCount}" FontSize="40" FontWeight="Bold" Foreground="#3B82F6"/></StackPanel></Border>
+                                <Border Style="{StaticResource Card}"><StackPanel>
+                                    <TextBlock Text="Subdomain" Foreground="{StaticResource TextMuted}"/>
+                                    <TextBlock Text="{Binding Subdomains.Count}" FontSize="40" FontWeight="Bold" Foreground="#A78BFA"/></StackPanel></Border>
+                            </UniformGrid>
+                        </Grid>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="🔧 Ưu tiên sửa lỗi (sửa từ trên xuống)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <ItemsControl ItemsSource="{Binding PriorityFindings}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:Finding}">
+                                            <Grid Margin="0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="110"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border CornerRadius="6" Padding="6,2" HorizontalAlignment="Left"
+                                                        Background="{Binding Severity, Converter={StaticResource SeverityToBrush}}">
+                                                    <TextBlock Text="{Binding Severity, Converter={StaticResource SeverityToText}}"
+                                                               Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding Title}" Margin="10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Module}" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Chưa có dữ liệu. Hãy chạy một lượt quét." Foreground="{StaticResource TextMuted}"
+                                           Visibility="{Binding PriorityFindings.Count, Converter={StaticResource IndexToVis}, ConverterParameter=0}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ===== 1: QUÉT TRỰC TIẾP ===== -->
+                <Grid Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=1}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}" Grid.Row="0">
+                        <StackPanel>
+                            <TextBlock Text="Tiến trình quét" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <ProgressBar Height="14" Minimum="0" Maximum="1" Value="{Binding Progress}" Foreground="{StaticResource Accent}" Background="{StaticResource Panel2}"/>
+                        </StackPanel>
+                    </Border>
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="420"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Card}" Grid.Column="0">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Text="📜 Nhật ký realtime" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ListBox x:Name="ScanLogList" ItemsSource="{Binding Logs}" Background="Transparent" BorderThickness="0"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="Padding" Value="0"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:LogLine}">
+                                            <TextBlock Text="{Binding Display}" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12"
+                                                       Foreground="{Binding Severity, Converter={StaticResource SeverityToBrush}}"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}" Grid.Column="1">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" FontWeight="SemiBold">
+                                    <Run Text="🚨 Phát hiện ("/><Run Text="{Binding Findings.Count, Mode=OneWay}"/><Run Text=")"/>
+                                </TextBlock>
+                                <ListBox ItemsSource="{Binding Findings}" Background="Transparent" BorderThickness="0">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/></Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:Finding}">
+                                            <Border Background="{StaticResource Panel2}" CornerRadius="8" Padding="10" Margin="0,3"
+                                                    BorderThickness="0,0,0,0">
+                                                <StackPanel>
+                                                    <Border CornerRadius="5" Padding="5,1" HorizontalAlignment="Left"
+                                                            Background="{Binding Severity, Converter={StaticResource SeverityToBrush}}">
+                                                        <TextBlock Text="{Binding Severity, Converter={StaticResource SeverityToText}}" Foreground="White" FontSize="11"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                                    <TextBlock Text="{Binding AffectedUrl}" Foreground="{StaticResource TextMuted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- ===== 2: KẾT QUẢ ===== -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=2}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="🔐 HTTP Security Headers" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding HeaderResults}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:SecurityHeaderResult}">
+                                            <Grid Margin="0,3">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="240"/>
+                                                    <ColumnDefinition Width="140"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                <Border Grid.Column="1" CornerRadius="5" Padding="6,1" HorizontalAlignment="Left"
+                                                        Background="{Binding Severity, Converter={StaticResource SeverityToBrush}}">
+                                                    <TextBlock Text="{Binding Status}" Foreground="White" FontSize="11"/>
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Text="{Binding Value}" Foreground="{StaticResource TextMuted}"
+                                                           FontFamily="Consolas" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="🌐 Subdomain phát hiện" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding Subdomains}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" FontFamily="Consolas" Margin="0,2"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Không có / chưa quét." Foreground="{StaticResource TextMuted}"
+                                           Visibility="{Binding Subdomains.Count, Converter={StaticResource IndexToVis}, ConverterParameter=0}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="🧾 Chi tiết tất cả phát hiện" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <ItemsControl ItemsSource="{Binding Findings}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type models:Finding}">
+                                            <Expander Margin="0,4" Background="{StaticResource Panel2}" Foreground="{StaticResource Text}">
+                                                <Expander.Header>
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Border CornerRadius="5" Padding="6,1" Margin="0,0,8,0"
+                                                                Background="{Binding Severity, Converter={StaticResource SeverityToBrush}}">
+                                                            <TextBlock Text="{Binding Severity, Converter={StaticResource SeverityToText}}" Foreground="White" FontSize="11"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Expander.Header>
+                                                <StackPanel Margin="14,8">
+                                                    <TextBlock FontSize="12"><Run Text="Module: " Foreground="#94A3B8"/><Run Text="{Binding Module}"/></TextBlock>
+                                                    <TextBlock FontSize="12" TextWrapping="Wrap"><Run Text="URL: " Foreground="#94A3B8"/><Run Text="{Binding AffectedUrl}"/></TextBlock>
+                                                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"><Run Text="Vì sao nguy hiểm: " Foreground="#94A3B8"/><Run Text="{Binding Why}"/></TextBlock>
+                                                    <TextBlock Text="Bằng chứng:" Foreground="#94A3B8" FontSize="12" Margin="0,6,0,2"/>
+                                                    <Border Background="{StaticResource Bg}" CornerRadius="6" Padding="8">
+                                                        <TextBlock Text="{Binding Evidence}" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
+                                                    </Border>
+                                                    <TextBlock FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"><Run Text="Cách sửa: " Foreground="#94A3B8"/><Run Text="{Binding Remediation}"/></TextBlock>
+                                                    <TextBlock Text="Ví dụ cấu hình:" Foreground="#94A3B8" FontSize="12" Margin="0,6,0,2"
+                                                               Visibility="{Binding ConfigExample, Converter={StaticResource StrToVis}}"/>
+                                                    <Border Background="{StaticResource Bg}" CornerRadius="6" Padding="8"
+                                                            Visibility="{Binding ConfigExample, Converter={StaticResource StrToVis}}">
+                                                        <TextBlock Text="{Binding ConfigExample}" FontFamily="Consolas" FontSize="11" TextWrapping="Wrap"/>
+                                                    </Border>
+                                                    <TextBlock FontSize="12" Margin="0,6,0,0"><Run Text="OWASP: " Foreground="#94A3B8"/><Run Text="{Binding OwaspMapping}"/></TextBlock>
+                                                </StackPanel>
+                                            </Expander>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ===== 3: LOAD TEST ===== -->
+                <!-- IMPORTANT: visibility binding phải ở OUTER element (DataContext = MainViewModel),
+                     còn DataContext="{Binding LoadTest}" chỉ áp dụng cho NỘI DUNG bên trong.
+                     Tránh việc Visibility binding phân giải vào LoadTestViewModel (không có SelectedSection). -->
+                <Grid Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=3}">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding LoadTest}">
+                        <StackPanel>
+                            <!-- Cấu hình -->
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SectionHeader}" Text="⚡  Cấu hình Load Test (HTTP/HTTPS có kiểm soát)"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" ToolTip="URL đích, ví dụ https://example.com/api/login"/>
+                                        <ComboBox Grid.Column="1" Width="110" Margin="8,0,0,0" ItemsSource="{Binding Methods}" SelectedItem="{Binding Method}"/>
+                                    </Grid>
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Button Content="🟢 Nhẹ (50 RPS)" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="light"/>
+                                        <Button Content="🟡 Vừa (200 RPS)" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="medium"/>
+                                        <Button Content="🟠 Nặng (1000 RPS)" Style="{StaticResource GhostButton}" Margin="0,0,8,8" Command="{Binding ApplyPresetCommand}" CommandParameter="heavy"/>
+                                    </WrapPanel>
+                                    <UniformGrid Columns="4" Margin="0,6,0,0">
+                                        <StackPanel Margin="0,0,8,8"><Label Content="RPS mục tiêu"/><TextBox Text="{Binding TargetRps}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Concurrency"/><TextBox Text="{Binding Concurrency}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Thời lượng (giây)"/><TextBox Text="{Binding DurationSeconds}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Ramp-up (giây)"/><TextBox Text="{Binding RampUpSeconds}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Timeout (giây)"/><TextBox Text="{Binding TimeoutSeconds}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Max latency TB (ms)"/><TextBox Text="{Binding MaxAvgLatencyMs}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Max lỗi 5xx (%)"/><TextBox Text="{Binding Max5xxRatePercent}"/></StackPanel>
+                                        <StackPanel Margin="0,0,8,8"><Label Content="Content-Type"/><TextBox Text="{Binding ContentType}"/></StackPanel>
+                                    </UniformGrid>
+                                    <Grid Margin="0,4,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,8,0"><Label Content="Header tuỳ chỉnh (mỗi dòng: Tên: Giá trị)"/>
+                                            <TextBox Text="{Binding Headers}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
+                                        <StackPanel Grid.Column="1"><Label Content="Body tuỳ chỉnh (POST/PUT)"/>
+                                            <TextBox Text="{Binding Body}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></StackPanel>
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                        <CheckBox Content="Tự dừng an toàn khi quá tải" IsChecked="{Binding AutoStopEnabled}" VerticalAlignment="Center"/>
+                                        <Button Content="▶  Bắt đầu" Style="{StaticResource PrimaryButton}" Margin="20,0,8,0"
+                                                Command="{Binding StartCommand}"/>
+                                        <Button Content="■  Dừng" Style="{StaticResource DangerButton}"
+                                                Command="{Binding DataContext.EmergencyStopCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        <Ellipse Width="12" Height="12" Margin="16,0,6,0" VerticalAlignment="Center"
+                                                 Fill="#10B981" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}">
+                                            <Ellipse.Triggers>
+                                                <EventTrigger RoutedEvent="Loaded">
+                                                    <BeginStoryboard>
+                                                        <Storyboard RepeatBehavior="Forever">
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             From="1.0" To="0.25" Duration="0:0:0.7" AutoReverse="True"/>
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </EventTrigger>
+                                            </Ellipse.Triggers>
+                                        </Ellipse>
+                                        <TextBlock Text="LIVE" Foreground="#10B981" FontWeight="Bold" FontSize="12"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Hàng metric chính -->
+                            <UniformGrid Columns="5">
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="RPS THỰC TẾ"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding CurrentRps, StringFormat=N0}" Foreground="#3B82F6"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="P50 (MS)"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding P50, StringFormat=N0}" Foreground="#10B981"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="P95 (MS)"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding P95, StringFormat=N0}" Foreground="#F59E0B"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="P99 (MS)"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding P99, StringFormat=N0}" Foreground="#EF4444"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="THROUGHPUT (MBPS)"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding ThroughputMbps, StringFormat=N2}" Foreground="#A78BFA"/>
+                                </StackPanel></Border>
+                            </UniformGrid>
+
+                            <!-- Hàng phân loại mã trạng thái -->
+                            <UniformGrid Columns="6">
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="TỔNG"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding TotalRequests}" FontSize="22"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="2XX"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding Total2xx}" FontSize="22" Foreground="#10B981"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="3XX"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding Total3xx}" FontSize="22" Foreground="#3B82F6"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="4XX"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding Total4xx}" FontSize="22" Foreground="#F59E0B"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="5XX"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding Total5xx}" FontSize="22" Foreground="#EF4444"/>
+                                </StackPanel></Border>
+                                <Border Style="{StaticResource MiniCard}"><StackPanel>
+                                    <TextBlock Style="{StaticResource MetricLabel}" Text="TIMEOUT"/>
+                                    <TextBlock Style="{StaticResource MetricValue}" Text="{Binding Timeouts}" FontSize="22" Foreground="#F97316"/>
+                                </StackPanel></Border>
+                            </UniformGrid>
+
+                            <!-- Biểu đồ + Log realtime -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="480"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource Card}" Grid.Column="0">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource SectionHeader}" Text="📈  Biểu đồ realtime (RPS &amp; độ trễ p95)"/>
+                                        <Canvas x:Name="ChartCanvas" Height="240" Background="#0B1220" ClipToBounds="True"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                            <Rectangle Width="14" Height="6" Fill="#3B82F6" VerticalAlignment="Center"/><TextBlock Text=" RPS    " Foreground="{StaticResource TextMuted}"/>
+                                            <Rectangle Width="14" Height="6" Fill="#F59E0B" VerticalAlignment="Center"/><TextBlock Text=" p95 (ms)" Foreground="{StaticResource TextMuted}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- ★ Panel LOG request realtime — chính là phần bạn cần thấy nhảy -->
+                                <Border Style="{StaticResource Card}" Grid.Column="1">
+                                    <DockPanel>
+                                        <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                                            <TextBlock Style="{StaticResource SectionHeader}" Text="📜  Nhật ký request realtime" Margin="0"/>
+                                            <TextBlock Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11">
+                                                <Run Text="{Binding LoadLogs.Count, Mode=OneWay}"/><Run Text=" dòng"/>
+                                            </TextBlock>
+                                        </Grid>
+                                        <Border Background="#0B1220" CornerRadius="8" Padding="8">
+                                            <ListBox x:Name="LoadLogList" ItemsSource="{Binding LoadLogs}"
+                                                     Background="Transparent" BorderThickness="0"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                                     Height="240">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="ListBoxItem">
+                                                        <Setter Property="Background" Value="Transparent"/>
+                                                        <Setter Property="Padding" Value="0,1"/>
+                                                        <Setter Property="BorderThickness" Value="0"/>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                                                   FontFamily="Consolas" FontSize="11.5"
+                                                                   Foreground="#A7F3D0"/>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </Border>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- ===== 4: BÁO CÁO ===== -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=4}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="📄 Xuất báo cáo" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"
+                                           Text="Báo cáo gồm: tên lỗi, mức độ, URL ảnh hưởng, bằng chứng, vì sao nguy hiểm, cách sửa, ví dụ cấu hình, mapping OWASP, điểm tổng quan và danh sách ưu tiên sửa."/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Xuất HTML" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Command="{Binding ExportHtmlCommand}"/>
+                                    <Button Content="Xuất PDF" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Command="{Binding ExportPdfCommand}"/>
+                                    <Button Content="Xuất JSON" Style="{StaticResource GhostButton}" Command="{Binding ExportJsonCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Tóm tắt phiên hiện tại" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                <TextBlock><Run Text="Mục tiêu: " Foreground="#94A3B8"/><Run Text="{Binding TargetUrl}"/></TextBlock>
+                                <TextBlock><Run Text="Điểm bảo mật: " Foreground="#94A3B8"/><Run Text="{Binding SecurityScore}"/><Run Text="/100  ·  Hạng "/><Run Text="{Binding Grade}"/></TextBlock>
+                                <TextBlock><Run Text="Số phát hiện: " Foreground="#94A3B8"/><Run Text="{Binding Findings.Count, Mode=OneWay}"/></TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ===== 5: CẤU HÌNH ===== -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=5}">
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="⚙ Module quét bật/tắt" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <UniformGrid Columns="2">
+                                    <CheckBox Content="1. HTTP Security Headers" IsChecked="{Binding Profile.CheckHeaders}"/>
+                                    <CheckBox Content="2. TLS / HTTPS" IsChecked="{Binding Profile.CheckTls}"/>
+                                    <CheckBox Content="3. Cookie / Session" IsChecked="{Binding Profile.CheckCookies}"/>
+                                    <CheckBox Content="4. CORS" IsChecked="{Binding Profile.CheckCors}"/>
+                                    <CheckBox Content="5. Form &amp; CSRF" IsChecked="{Binding Profile.CheckForms}"/>
+                                    <CheckBox Content="6. XSS phản xạ (an toàn)" IsChecked="{Binding Profile.CheckXss}"/>
+                                    <CheckBox Content="7. SQL Injection (dấu hiệu)" IsChecked="{Binding Profile.CheckSqli}"/>
+                                    <CheckBox Content="8. Directory / File Exposure" IsChecked="{Binding Profile.CheckDirectoryExposure}"/>
+                                    <CheckBox Content="9. HTTP Methods" IsChecked="{Binding Profile.CheckHttpMethods}"/>
+                                    <CheckBox Content="10. Rate Limit" IsChecked="{Binding Profile.CheckRateLimit}"/>
+                                    <CheckBox Content="Dò Subdomain" IsChecked="{Binding Profile.DiscoverSubdomains}"/>
+                                    <CheckBox Content="Kiểm tra chống brute-force đăng nhập" IsChecked="{Binding Profile.TestLoginLockout}"/>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Thông số kỹ thuật" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <UniformGrid Columns="3">
+                                    <StackPanel Margin="0,0,10,8"><Label Content="Wordlist directory"/><ComboBox ItemsSource="{Binding Wordlists}" SelectedItem="{Binding Profile.Wordlist}"/></StackPanel>
+                                    <StackPanel Margin="0,0,10,8"><Label Content="Số luồng song song"/><TextBox Text="{Binding Profile.MaxConcurrency}"/></StackPanel>
+                                    <StackPanel Margin="0,0,10,8"><Label Content="Timeout request (giây)"/><TextBox Text="{Binding Profile.RequestTimeoutSeconds}"/></StackPanel>
+                                    <StackPanel Margin="0,0,10,8"><Label Content="Số lần retry"/><TextBox Text="{Binding Profile.MaxRetries}"/></StackPanel>
+                                    <StackPanel Margin="0,0,10,8"><Label Content="Ngân sách thử đăng nhập"/><TextBox Text="{Binding Profile.LoginAttemptBudget}"/></StackPanel>
+                                    <StackPanel Margin="0,0,10,8"><Label Content="User-Agent"/><TextBox Text="{Binding Profile.UserAgent}"/></StackPanel>
+                                </UniformGrid>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Content="💾 Lưu cấu hình" Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" Command="{Binding SaveProfileCommand}"/>
+                                    <Button Content="↺ Mặc định" Style="{StaticResource GhostButton}" Margin="0,0,10,0" Command="{Binding ResetProfileCommand}"/>
+                                    <Button Content="📂 Mở thư mục dữ liệu" Style="{StaticResource GhostButton}" Command="{Binding OpenDataFolderCommand}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- ===== 6: LỊCH SỬ ===== -->
+                <Grid Visibility="{Binding SelectedSection, Converter={StaticResource IndexToVis}, ConverterParameter=6}">
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock Text="🕘 Lịch sử quét" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Button Content="↻ Làm mới" Style="{StaticResource GhostButton}" Margin="16,0,0,0" Command="{Binding RefreshHistoryCommand}"/>
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding History}" Background="Transparent" BorderThickness="0">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem"><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/></Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{StaticResource Panel2}" CornerRadius="8" Padding="12" Margin="0,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Host}" FontWeight="SemiBold" FontSize="14"/>
+                                                    <TextBlock Foreground="{StaticResource TextMuted}" FontSize="12">
+                                                        <Run Text="{Binding When, StringFormat=dd/MM/yyyy HH:mm}"/><Run Text="  ·  Điểm "/><Run Text="{Binding Score}"/><Run Text="/100 ("/><Run Text="{Binding Grade}"/><Run Text=")  ·  "/><Run Text="{Binding FindingCount}"/><Run Text=" phát hiện"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Content="Mở" Style="{StaticResource GhostButton}"
+                                                        Command="{Binding DataContext.LoadHistoryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Thanh trạng thái -->
+            <Border Grid.Row="2" Background="{StaticResource Panel}" Padding="18,8">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" Text="Đang quét..." Foreground="{StaticResource Accent}" FontWeight="SemiBold"
+                               Visibility="{Binding IsScanning, Converter={StaticResource BoolToVis}}"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
